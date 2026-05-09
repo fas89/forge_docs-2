@@ -6,7 +6,7 @@
 
 <!-- Optional, but helpful when these docs accompany a CLI change. -->
 
-- CLI PR: <!-- e.g. https://github.com/Agentics-Rising/forge-cli/pull/123 -->
+- CLI PR: <!-- e.g. https://github.com/Agenticstiger/forge-cli/pull/123 -->
 
 ## Areas Updated
 

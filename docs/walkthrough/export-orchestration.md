@@ -1,7 +1,11 @@
 # Generating Orchestration Code from Contracts
 
-**Version:** 0.7.1  
+**Docs Baseline:** CLI `0.8.0`<br>
 **Status:** ✅ Production Ready
+
+::: warning Compatibility note
+This walkthrough preserves older `0.7.1` orchestration snippets for historical context. For current docs and new automation, prefer `fluid generate schedule --scheduler airflow`. `fluid generate-airflow` remains available as a compatibility shortcut.
+:::
 
 ---
 
@@ -603,7 +607,7 @@ jobs:
       - uses: actions/checkout@v3
       
       - name: Install Fluid Forge
-        run: pip install fluid-forge
+        run: pip install data-product-forge
       
       - name: Generate Airflow DAGs
         run: |
@@ -674,7 +678,7 @@ tasks:
 
 **Solution:** Update to latest Fluid Forge version:
 ```bash
-pip install --upgrade fluid-forge
+pip install --upgrade data-product-forge
 ```
 
 ---
@@ -692,11 +696,11 @@ pip install apache-airflow-providers-snowflake
 
 ## Next Steps
 
-- [Airflow DAG Deployment Guide](/walkthrough/airflow-declarative.html)
-- [GCP Integration](/walkthrough/gcp.html)
-- [CI/CD Setup](/walkthrough/jenkins-cicd.html)
-- [Provider Roadmap](/providers/roadmap.html)
+- [Airflow DAG Deployment Guide](/forge_docs/walkthrough/airflow-declarative.html)
+- [GCP Integration](/forge_docs/walkthrough/gcp.html)
+- [CI/CD Setup](/forge_docs/walkthrough/jenkins-cicd.html)
+- [Provider Roadmap](/forge_docs/providers/roadmap.html)
 
 ---
 
-**Questions?** Open an issue on [GitHub](https://github.com/Agentics-Rising/forge-cli/issues)
+**Questions?** Open an issue on [GitHub](https://github.com/Agenticstiger/forge-cli/issues)

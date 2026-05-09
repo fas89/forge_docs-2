@@ -1,146 +1,156 @@
-# apply Command
+# `fluid apply`
 
-Execute a FLUID contract: load data, run transformations, create infrastructure.
+Stage 7 of the 11-stage pipeline. Execute a FLUID contract (or a saved plan) end-to-end: provision infrastructure, run transformations, apply governance, and publish to configured destinations.
+
+`0.8.0` adds a 6-mode apply matrix (`--mode`) with explicit destruction gating (`--allow-data-loss`) and cryptographic plan-binding (`bundleDigest` / `planDigest` verification).
 
 ## Syntax
 
 ```bash
-fluid apply <contract-file> [options]
+fluid apply CONTRACT
 ```
 
-The `<contract-file>` can be a `.fluid.yaml` contract or a previously saved plan JSON file.
+`CONTRACT` can be:
 
-## Options
+- A FLUID contract file (e.g. `contract.fluid.yaml`) — plans and applies in one shot.
+- A saved plan JSON file (e.g. `runtime/plan.json`) — applies the already-planned actions, with digest verification.
 
-### Execution Control
+## Apply mode (stage-7 dispatch)
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--yes` | Skip confirmation prompt | `false` |
-| `--dry-run` | Show what would happen without executing | `false` |
-| `--timeout <minutes>` | Global timeout | `120` |
-| `--parallel-phases` | Enable parallel phase execution | `false` |
-| `--max-workers <n>` | Maximum parallel workers | `4` |
+| `--mode` | What it does |
+| --- | --- |
+| `dry-run` | Render the planned DDL without calling the warehouse. No state mutation. Safe in every environment. |
+| `create-only` | `CREATE … IF NOT EXISTS`, plus a pre-check that fails if the target already exists. Use when a fresh project needs a clean provision. |
+| `amend` *(default)* | `ALTER TABLE ADD COLUMN IF NOT EXISTS`; views `CREATE OR REPLACE`. Data preserved; new columns backfilled NULL. The everyday mode. |
+| `amend-and-build` | Same DDL as `amend`, plus `dbt run` / `dbt test` (or the configured build runner). Transforms refreshed on top of the amended schema. |
+| `replace` | Auto-snapshot the target, then `CREATE OR REPLACE TABLE` (Snowflake / BigQuery) or `DROP+CREATE` in a transaction (Redshift). **Destructive**: requires `--allow-data-loss` in non-dev environments or when the target has rows. |
+| `replace-and-build` | Same as `replace`, plus a full `dbt run --full-refresh` to rebuild everything from sources. **Destructive**. |
 
-### Safety & Rollback
+The `--build <id>` flag is retained as a deprecation-warned alias for `--mode amend-and-build` for one release window.
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--rollback-strategy` | `none`, `immediate`, `phase_complete`, `full_rollback` | `phase_complete` |
-| `--require-approval` | Require approval for destructive operations | `false` |
-| `--backup-state` | Create a state backup before execution | `false` |
-| `--validate-dependencies` | Validate all dependencies before execution | `false` |
+## Safety gates
 
-### Reporting & Monitoring
+| Option | Description |
+| --- | --- |
+| `--allow-data-loss` | Required to run `replace` / `replace-and-build` when `FLUID_ENV != dev` **or** the target already has rows. Two independent risk surfaces (env + population) → two-factor opt-in. Never default. |
+| `--no-verify-digest` | **Emergency escape hatch.** Skip the `bundleDigest` / `planDigest` verification that stage 7 normally enforces on a saved plan. Logs `WARNING: plan-binding verification was SKIPPED` so audit trails catch it. Use only during documented DR procedures. |
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--report <path>` | Report output path | `runtime/apply_report.html` |
-| `--report-format` | `html`, `json`, `markdown` | `html` |
-| `--metrics-export` | `none`, `prometheus`, `datadog`, `cloudwatch` | `none` |
-| `--notify <dest>` | Notification destinations | — |
+## Plan binding
 
-### Development & Debugging
+When you pass a saved plan (`runtime/plan.json`) instead of a contract, `apply` verifies:
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--verbose` | Verbose output | `false` |
-| `--debug` | Debug-level logging with secret redaction | `false` |
-| `--keep-temp-files` | Keep temporary files after execution | `false` |
-| `--profile` | Enable performance profiling | `false` |
+- `bundleDigest` in `plan.json` matches the MANIFEST SHA-256 of the tgz bundle the plan was built from. Mismatch → `PlanBindingError(kind="bundle-mismatch")` before any DDL executes.
+- `planDigest` in `plan.json` matches a re-computed digest of the plan's action list (internal consistency check). Mismatch → `PlanBindingError(kind="plan-tamper")`.
 
-### Advanced
+This is the Terraform-style "apply consumes exact plan" guarantee, enforced cryptographically.
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--workspace-dir <path>` | Working directory | `.` |
-| `--state-file <path>` | Custom state file location | — |
-| `--config-override <json>` | JSON configuration override string | — |
-| `--provider-config <path>` | Path to provider configuration file | — |
+## Key options
 
-## What It Does
+### General
 
-The apply command orchestrates a multi-phase execution:
+| Option | Description |
+| --- | --- |
+| `--env` | Apply an environment overlay (dev / staging / prod / …) |
 
-1. **Validate** — checks contract syntax and provider configuration
-2. **Plan** — generates the execution plan
-3. **Execute** — runs each phase (create resources, load data, run transforms)
-4. **Report** — generates an execution report
+### Execution control
+
+| Option | Description |
+| --- | --- |
+| `--yes` | Skip confirmation |
+| `--dry-run` | Alias for `--mode dry-run` |
+| `--timeout TIMEOUT` | Global timeout in minutes |
+| `--parallel-phases` | Execute independent phases in parallel |
+| `--max-workers MAX_WORKERS` | Maximum workers for parallel execution |
+
+### Safety and rollback
+
+| Option | Description |
+| --- | --- |
+| `--rollback-strategy` | `none`, `immediate`, `phase_complete`, or `full_rollback` |
+| `--require-approval` | Require explicit approval for destructive work |
+| `--backup-state` | Create a backup before execution |
+| `--validate-dependencies` | Validate dependencies before execution |
+
+### Reporting
+
+| Option | Description |
+| --- | --- |
+| `--report` | Output path for the execution report |
+| `--report-format` | Report format |
+| `--metrics-export` | Export metrics to monitoring backends |
+| `--notify` | Send notifications to destinations such as Slack or email |
+
+### Build execution
+
+| Option | Description |
+| --- | --- |
+| `--build`, `--build-id` | Deprecated alias for `--mode amend-and-build`. Kept for one release. |
+| `--delay DELAY` | Seconds between build iterations |
+| `--fail-fast` | Stop on first failure |
+| `--no-output` | Suppress build script output |
+
+### Debugging and advanced
+
+| Option | Description |
+| --- | --- |
+| `--verbose` | Detailed progress output |
+| `--keep-temp-files` | Keep temporary files |
+| `--workspace-dir` | Custom workspace directory |
+| `--state-file STATE_FILE` | Custom state file location |
+| `--config-override` | Override contract config with JSON |
+| `--provider-config` | Path to provider-specific configuration |
 
 ## Examples
 
-### Local Execution
+### Everyday dev workflow
 
 ```bash
-# Quick local run
+# Quickstart — default --mode amend, no destructive action
 fluid apply contract.fluid.yaml --yes
+
+# Preview-only
+fluid apply contract.fluid.yaml --mode dry-run
+fluid apply contract.fluid.yaml --dry-run   # same thing
 ```
 
-### Cloud Deployment
+### Production 11-stage pipeline (plan-bound)
 
 ```bash
-# Deploy to GCP
-fluid apply contract.fluid.yaml --provider gcp --env prod
+# Stage 6 produces the plan with bundleDigest + planDigest
+fluid plan contract.fluid.yaml --out runtime/plan.json
+
+# Stage 7 verifies both digests before executing any DDL
+fluid apply runtime/plan.json --mode amend --env prod --yes
 ```
 
-### Preview Without Executing
+### Destructive modes (explicit opt-in required)
 
 ```bash
-fluid apply contract.fluid.yaml --dry-run
+# Prod replace — REQUIRES --allow-data-loss (two-factor opt-in)
+fluid apply runtime/plan.json --mode replace --env prod --yes --allow-data-loss
+
+# Full rebuild (dbt --full-refresh + destructive DDL)
+fluid apply runtime/plan.json --mode replace-and-build --env prod --yes --allow-data-loss
 ```
 
-Shows the full execution plan without making any changes.
+After a `replace`, use [`fluid rollback`](./rollback.md) to restore from the auto-snapshot if something goes wrong.
 
-### Production-Safe Deployment
+### Build-augmented apply (dbt run)
 
 ```bash
-fluid apply contract.fluid.yaml \
-  --require-approval \
-  --backup-state \
-  --rollback-strategy full_rollback \
-  --report-format json \
-  --notify slack://data-team
+fluid apply runtime/plan.json --mode amend-and-build --env dev --yes
 ```
 
-### CI/CD Pipeline
+### DR escape hatch (skip digest verification — audit-logged)
 
 ```bash
-fluid validate contract.fluid.yaml --strict && \
-fluid apply contract.fluid.yaml --yes --report-format json
+# Only in documented DR procedures. Emits WARNING to the audit log.
+fluid apply runtime/plan.json --mode amend --no-verify-digest --yes
 ```
 
-### Parallel Execution
+## Notes
 
-```bash
-fluid apply contract.fluid.yaml \
-  --parallel-phases \
-  --max-workers 8 \
-  --timeout 60
-```
-
-## Rollback Strategies
-
-| Strategy | Behavior |
-|----------|----------|
-| `none` | No rollback on failure |
-| `immediate` | Roll back the failing phase immediately |
-| `phase_complete` | Let the current phase finish, then roll back |
-| `full_rollback` | Roll back all completed phases |
-
-## Debug Logging and Secret Redaction
-
-When you use `--debug` or write logs to a file with the global `--log-file` option, Forge now scrubs common secret-like values before they are emitted.
-
-Redaction covers common credential shapes such as:
-
-- `password`, `api_key`, `oauth_token`, `private_key`, and similar key/value pairs
-- bearer tokens and JWT-like strings inside formatted log messages
-- nested dictionaries, list payloads, and exception text that contain secret-looking values
-
-This is best-effort hardening for observability and support workflows, not a reason to place raw credentials in contracts, shell history, or command arguments intentionally.
-
-## See Also
-
-- [plan command](./plan.md) — preview changes before applying
-- [verify command](./verify.md) — verify deployment matches contract
-- [Getting Started Guide](/getting-started/) — end-to-end walkthrough
+- The recommended sequence is `bundle → validate → plan → apply`.
+- For local-first onboarding, `fluid apply contract.fluid.yaml --yes` is the shortest path after a quickstart scaffold — default `--mode amend` is safe.
+- `--mode replace` / `replace-and-build` **always** create an auto-snapshot before destructive DDL. On Snowflake this is a zero-copy `CLONE`; on BigQuery it's `bq cp --force`; on Redshift it's `CREATE TABLE _backup AS SELECT *`. Snapshot names are recorded in `.fluid/rollback-state.json`.
+- If apply's provider dispatcher logs `unknown_action_op` for your contract's actions, the provider doesn't yet implement the abstract op. This is a known gap for some high-level ops (e.g. `provisionDataset`, `scheduleTask`) and is addressed by a translator layer in `providers/<platform>/`.

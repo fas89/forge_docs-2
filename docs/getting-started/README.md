@@ -1,259 +1,196 @@
 # Getting Started
 
-Get a working data product running in under 2 minutes — no cloud account required.
+Run your first data product locally in a few minutes, then move to cloud targets when you are ready.
 
-::: tip No Cloud Needed
-Fluid Forge ships with a **local** provider powered by DuckDB. Everything runs on your laptop.
-When you're ready for production, switch to [GCP](/providers/gcp), [AWS](/providers/aws), or the [Snowflake quickstart](/getting-started/snowflake).
-:::
+<CliCast
+  src="/forge_docs/demos/local-quickstart.svg"
+  title="fluid init my-project --quickstart  →  validate  →  plan  →  apply"
+  caption="Click play above for the full local quickstart in 30 seconds. Or follow along step-by-step below."
+  width="920"
+  insight="30 seconds. No cloud account. No credit card. | The contract.fluid.yaml you wrote is the contract that ran. | Local DuckDB + Parquet artifact — exactly what production produces, but offline."
+/>
 
-## Prerequisites
+## What you skip with Fluid Forge
 
-- **Python 3.9+** (`python3 --version`)
-- **pip** (included with Python)
-- No cloud credentials needed for local development
+You're about to ship a working data product in 30 seconds. The four-tool stack you'd otherwise need: **gone**.
 
-## Install
+- **No Airflow DAG to write or maintain.** `fluid generate schedule --scheduler airflow|dagster|prefect` emits the right artifact.
+- **No JVM, no cluster, no heap tuning.** `engine: duckdb` runs embedded.
+- **No Snowflake permission sprawl.** `accessPolicy.grants` compiles to native `GRANT` statements.
+- **No Terraform for data IAM.** `policy-apply` emits BigQuery / Snowflake / S3 IAM bindings from the same contract.
+- **No 27 questions before you ship.** `fluid forge` infers from your local files; you answer 4.
+
+→ See the full comparison: [Forge vs dbt / Dagster / Terraform / Snowpark](/forge_docs/concepts/vs-alternatives.html).
+
+## What this guide assumes
+
+- Python `3.10+`
+- `pip`
+- No cloud credentials required for the local-first path
+
+## Install the CLI
+
+Stable release from PyPI. The current docs baseline is `0.8.0`:
 
 ```bash
-pip install fluid-forge
+pip install --upgrade data-product-forge
+
+# For exact reproducibility with these docs:
+pip install "data-product-forge==0.8.0"
 ```
 
-Verify the installation:
+TestPyPI is for release validation and pre-release candidates. Use it only when you intentionally want to validate the package index flow or try unreleased CLI behavior:
+
+```bash
+pip install --pre \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  data-product-forge
+```
+
+The `--extra-index-url` keeps transitive dependencies (pandas, pydantic, dbt-core, …) resolvable from normal PyPI while the CLI package itself comes from TestPyPI. The released `0.8.0` wheel is also mirrored there for validation, but normal users should install stable releases from PyPI.
+
+Check the installed CLI and basic system health:
 
 ```bash
 fluid version
-# Fluid Forge CLI v0.7.8
-
 fluid doctor
-# Reports Python version, installed providers, and dependencies
 ```
 
-## Create Your First Project
+This docs set tracks CLI release `0.8.0`. Docs updates land in lockstep with each release; if you're on an older CLI, some `--mode` / `--target` flags mentioned here won't be present yet — see the [CLI index](../cli/README.md) for what maps to what.
+
+> Stuck on install? Jump to [Troubleshooting](#troubleshooting) further down, or [open an issue](https://github.com/Agenticstiger/forge-cli/issues) — happy to help.
+
+## Understand the version numbers
+
+You will see two different version concepts in the docs:
+
+- `fluid version` reports the installed CLI release, such as `0.8.0`
+- `fluidVersion` inside `contract.fluid.yaml` selects the contract schema version, such as `0.7.2`
+
+Current scaffolds in `forge-cli` emit `fluidVersion: 0.7.2`.
+
+## Quickstart with `fluid init`
+
+Create a local project:
 
 ```bash
 fluid init my-project --quickstart
 cd my-project
 ```
 
-`fluid init` creates the `my-project/` directory for you, then scaffolds a ready-to-run project inside it:
-
-```
-my-project/
-├── README.md              # Template walkthrough and next steps
-├── contract.fluid.yaml   # Your data product definition (the single source of truth)
-├── data/                 # Sample CSV data
-│   ├── customers.csv
-│   ├── interactions.csv
-│   └── orders.csv
-└── .fluid/
-    └── db.duckdb         # Local DuckDB state created during init
-```
-
-## Validate the Contract
-
-Check that your contract is well-formed before running anything:
+Then run the core workflow:
 
 ```bash
 fluid validate contract.fluid.yaml
-# ✅ Contract validation passed!
-```
-
-## Preview the Plan
-
-See what Fluid Forge will do — without actually doing it:
-
-```bash
 fluid plan contract.fluid.yaml
-# Shows: load data → run transformations → write outputs
-```
-
-## Run It
-
-Execute the contract end-to-end:
-
-```bash
 fluid apply contract.fluid.yaml --yes
-# ⏳ Reading sources...
-# ⏳ Running transformations...
-# ✅ Pipeline complete — output written to runtime/out/
 ```
 
-**That's it.** You have a working data product.
+::: tip 🎉 You just shipped a data product
+That output at `runtime/out/bitcoin_prices.parquet` is real. It has a schema, a contract, a validated SQL transformation, declared owners, and a deployment record. **You shipped a versioned data product on your laptop in under a minute.**
 
----
+**Three things you can do right now:**
 
-## What Just Happened?
+1. **Switch clouds with one line** — change `binding.platform: local` to `binding.platform: gcp` in `contract.fluid.yaml`, run `fluid apply` again. Same data product, on BigQuery. ([GCP walkthrough](/forge_docs/walkthrough/gcp))
+2. **Add an AI policy in 5 lines** — append an `agentPolicy` block (`allowedModels`, `deniedUseCases`, `auditRequired`). Now `fluid policy-check` enforces who can read this from an LLM. ([Agent policy guide](/forge_docs/concepts/agent-policy))
+3. **Tweet your win** — [share this on X](https://twitter.com/intent/tweet?text=I%20just%20shipped%20a%20data%20product%20in%2030%20seconds%20with%20Fluid%20Forge%20%F0%9F%9A%80&url=https%3A//agenticstiger.github.io/forge_docs/&hashtags=dataproducts,DataOps) — paste the `fluid apply` output if you want to flex 😉
+:::
+
+## Beyond dev — the 11-stage production pipeline
+
+The commands above are the dev on-ramp. For production, `0.8.0` promotes an 11-stage pipeline with cryptographic plan-binding, explicit destruction gating, and supply-chain signing:
 
 ```
-contract.fluid.yaml
-        │
-        ▼
-┌──── fluid validate ────┐   Schema checks, required fields, SQL syntax
-└────────────┬────────────┘
-             ▼
-┌──── fluid plan ────────┐   Pure planning — no side effects
-│ load_data → sql → out  │
-└────────────┬────────────┘
-             ▼
-┌──── fluid apply ───────┐   Execute actions against the local provider
-│ DuckDB ← CSV → output  │
-└─────────────────────────┘
+1. bundle → 2. validate → 3. generate-artifacts → 4. validate-artifacts
+      → 5. diff (drift gate) → 6. plan → 7. apply → 8. policy-apply
+      → 9. verify → 10. publish → 11. schedule-sync (Path A only)
 ```
 
-1. **`fluid init`** created `my-project/` and scaffolded a **contract** — a YAML file that declaratively describes your data product (sources, schema, transformations, quality rules).
-2. **`fluid validate`** checked the contract against Fluid Forge's schema and best practices.
-3. **`fluid plan`** generated an execution plan (what to load, transform, and output).
-4. **`fluid apply`** loaded the sample data, ran the embedded SQL transformation, and wrote the results.
+See the [11-stage pipeline walkthrough](../walkthrough/11-stage-pipeline.md) for the full end-to-end flow and [`fluid generate ci`](../cli/generate.md) for auto-generating a parameterised pipeline for Jenkins / GitHub Actions / GitLab / Azure DevOps / Bitbucket / CircleCI / Tekton.
 
-The contract is the single source of truth. Change the YAML, re-run `fluid apply`, and the output updates. The apply is **idempotent** — safe to run repeatedly.
+## What the quickstart gives you
 
----
+The generated project includes a working contract plus local assets so you can validate and apply immediately. The exact scaffold evolves over time, but the important files are:
 
-## Explore Your Contract
+```text
+my-project/
+├── README.md
+├── contract.fluid.yaml
+├── data/
+└── .fluid/
+```
 
-Open `contract.fluid.yaml` in your editor. Key sections:
+## Optional AI-assisted path with `fluid forge`
 
-| Section | Purpose |
-|---------|---------|
-| `metadata` | Ownership, domain, data layer |
-| `exposes` | Output tables with schemas and bindings |
-| `builds` | SQL transformations (embedded or referenced) |
-| `sovereignty` | Data residency and compliance rules |
-| `accessPolicy` | Who can read, write, and query |
-
-## Essential Commands
+If you want the CLI to discover local context and scaffold with LLM help, use `fluid forge` instead of `fluid init`:
 
 ```bash
-fluid validate contract.fluid.yaml          # Check contract correctness
-fluid plan contract.fluid.yaml              # Preview what will happen
-fluid apply contract.fluid.yaml --yes       # Execute the pipeline
-fluid verify contract.fluid.yaml            # Post-deployment verification
-fluid diff contract.fluid.yaml              # Detect drift from deployed state
-fluid viz-graph contract.fluid.yaml         # Visualize data lineage
-fluid generate-airflow contract.fluid.yaml  # Generate an Airflow DAG
+fluid forge
+fluid forge --domain finance
+fluid forge --llm-provider openai --llm-model gpt-4.1-mini
 ```
 
-Run `fluid --help` for the full command list, or `fluid <command> -h` for per-command help.
+Use `fluid init` for the fastest deterministic quickstart. Use `fluid forge` when you want discovery, memory, or domain-guided scaffolding.
 
----
-
-## Deploy to the Cloud
-
-When you're ready to move beyond local development:
-
-### Google Cloud (BigQuery)
+## Promoted next commands
 
 ```bash
-gcloud auth application-default login
-gcloud config set project YOUR_PROJECT_ID
-
-fluid apply contract.fluid.yaml --provider gcp
+fluid test contract.fluid.yaml
+fluid verify contract.fluid.yaml
+fluid generate schedule --scheduler airflow
+fluid publish contract.fluid.yaml
 ```
 
-See the full [GCP walkthrough](/walkthrough/gcp).
+Compatibility note:
+`fluid generate-airflow` still exists, but the promoted orchestration path is `fluid generate schedule --scheduler airflow`.
 
-### AWS (S3 + Athena)
+## Move to providers later
 
-```bash
-aws configure
+When you are ready to target a provider:
 
-fluid apply contract.fluid.yaml --provider aws
-```
-
-See the [AWS provider guide](/providers/aws).
-
-### Snowflake
-
-```bash
-# Export your Snowflake settings
-export SNOWFLAKE_ACCOUNT=your_account
-export SNOWFLAKE_USER=your_user
-
-fluid apply contract.fluid.yaml
-```
-
-Start with the [Snowflake quickstart](/getting-started/snowflake), then use the [Snowflake provider guide](/providers/snowflake) for production details.
-
----
-
-## Generate Orchestration Code
-
-Export your contract as production Airflow, Dagster, or Prefect code:
-
-```bash
-# Airflow DAG
-fluid generate-airflow contract.fluid.yaml -o dags/pipeline.py
-
-# Dagster pipeline
-fluid export contract.fluid.yaml --format dagster -o pipeline.py
-
-# Prefect flow
-fluid export contract.fluid.yaml --format prefect -o flow.py
-```
-
-See the [orchestration walkthrough](/walkthrough/export-orchestration) for details.
-
----
+- [GCP guide](/forge_docs/providers/gcp)
+- [AWS guide](/forge_docs/providers/aws)
+- [Snowflake quickstart](/forge_docs/getting-started/snowflake)
+- [Provider overview](/forge_docs/providers/)
 
 ## Troubleshooting
 
 ### `fluid: command not found`
 
-Ensure the install location is on your `PATH`:
+Try the module entry point:
 
 ```bash
-# Try running directly
 python -m fluid_build.cli --help
-
-# Or add pip's bin directory to PATH
-export PATH="$HOME/.local/bin:$PATH"
 ```
 
-### `No module named 'duckdb'`
+### Local quickstart dependencies look incomplete
 
-The local provider requires DuckDB:
+Run:
 
 ```bash
-pip install duckdb
+fluid doctor --verbose
 ```
 
-### `Could not find Application Default Credentials`
+### Unsure what to use next
 
-This only affects GCP deployments:
+Use the CLI help pages:
 
 ```bash
-gcloud auth application-default login
+fluid --help
+fluid <command> -h
 ```
 
-### Need more help?
+## Next steps
 
-```bash
-fluid doctor     # Diagnose system issues
-```
+- [CLI Reference](/forge_docs/cli/)
+- [Local walkthrough](/forge_docs/walkthrough/local)
+- [Vision](/forge_docs/vision)
 
 ---
 
-## Next Steps
+## Need help?
 
-| Goal | Where to Go |
-|------|-------------|
-| **Hands-on tutorial** | [Local Walkthrough](/walkthrough/local) — build Netflix analytics from scratch |
-| **Deploy to cloud** | [GCP](/providers/gcp) · [AWS](/providers/aws) · [Snowflake Quickstart](/getting-started/snowflake) |
-| **CI/CD pipeline** | [Universal Pipeline](/walkthrough/universal-pipeline) — one Jenkinsfile for all clouds |
-| **All commands** | [CLI Reference](/cli/) |
-| **Contribute** | [Contributing Guide](/contributing) |
-
-### Need more help?
-
-```bash
-fluid doctor          # System diagnostics
-fluid <command> -h    # Per-command help
-```
-
-- 📚 [CLI Reference](/cli/) — all commands with examples
-- 🐛 [Report an issue](https://github.com/Agentics-Rising/forge-cli/issues)
-
----
-
-<p style="text-align: center; opacity: 0.7; font-size: 0.9rem;">Copyright 2025-2026 <a href="https://fluidhq.io">Agentics Transformation Pty Ltd</a> · Open source under Apache 2.0</p>
+- **Questions or ideas?** [Start a GitHub Discussion](https://github.com/Agenticstiger/forge-cli/discussions)
+- **Bug or unexpected behavior?** [Open an issue](https://github.com/Agenticstiger/forge-cli/issues) with what you ran and what you saw
+- **Want to contribute?** See [the contributing guide](../contributing.md)

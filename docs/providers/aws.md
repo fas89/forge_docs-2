@@ -3,8 +3,20 @@
 Deploy data products to Amazon Web Services — S3, Glue, Athena — using the same contract and CLI commands as every other provider.
 
 **Status:** ✅ Production  
-**Version:** 0.7.1  
+**Docs Baseline:** CLI `0.8.0`<br>
 **Tested Services:** S3, Glue Data Catalog, Athena, IAM
+
+<CliCast
+  src="/forge_docs/demos/aws-quickstart.svg"
+  title="AWS quickstart — S3 + Glue + Athena in 30 seconds"
+  caption="Same contract as the local quickstart, with binding.platform swapped to aws. Glue catalog auto-created, Athena workgroup wired up, IAM resource policies applied — all from one fluid apply."
+  width="920"
+  insight="One YAML. S3 + Glue + Athena. Zero console clicks. | IAM resource policies compiled from accessPolicy.grants and applied as part of fluid apply — every grant traceable to the contract line that produced it. | Same contract works on GCP and Snowflake — change one line of YAML, redeploy."
+/>
+
+::: warning Compatibility note
+This page preserves some older `0.7.1` contract snippets for backward-compatibility context. Current scaffolds emit `fluidVersion: 0.7.2`, and orchestration guidance now prefers `fluid generate schedule --scheduler airflow`.
+:::
 
 ---
 
@@ -15,7 +27,7 @@ The AWS provider turns a FLUID contract into real cloud infrastructure:
 - ✅ **Plan & Apply** — S3 buckets, Glue databases/tables, Athena workgroups
 - ✅ **IAM Policy Compilation** — `fluid policy-compile` generates S3, Glue, and Athena IAM bindings from `accessPolicy` grants
 - ✅ **Sovereignty Validation** — Region allow/deny lists enforced before deployment
-- ✅ **Airflow DAG Generation** — `fluid generate-airflow` produces AWS-operator DAGs
+- ✅ **Orchestration Generation** — prefer `fluid generate schedule --scheduler airflow` for current docs and automation
 - ✅ **Governance** — Classification, column masking, row-level policies, audit labels
 - ✅ **Universal Pipeline** — Same Jenkinsfile as GCP and Snowflake — zero provider logic
 
@@ -316,7 +328,7 @@ AWS_REGION=eu-central-1
 S3_BUCKET=my-fluid-data-bucket
 ```
 
-The [Universal Pipeline](/walkthrough/universal-pipeline) auto-detects this format and sources it into every stage. No provider-specific credential logic.
+The [Universal Pipeline](/forge_docs/walkthrough/universal-pipeline) auto-detects this format and sources it into every stage. No provider-specific credential logic.
 
 ### Local Development
 
@@ -411,7 +423,7 @@ privacy:
 
 ## CI/CD Pipeline
 
-The AWS example uses the exact same Jenkinsfile as GCP and Snowflake — the [Universal Pipeline](/walkthrough/universal-pipeline). Key stages:
+The AWS example uses the exact same Jenkinsfile as GCP and Snowflake — the [Universal Pipeline](/forge_docs/walkthrough/universal-pipeline). Key stages:
 
 | Stage | Command | What Happens |
 |-------|---------|-------------|
@@ -426,7 +438,7 @@ The AWS example uses the exact same Jenkinsfile as GCP and Snowflake — the [Un
 
 ## See Also
 
-- [Universal Pipeline](/walkthrough/universal-pipeline) — Same Jenkinsfile for every provider
+- [Universal Pipeline](/forge_docs/walkthrough/universal-pipeline) — Same Jenkinsfile for every provider
 - [Snowflake Provider](./snowflake) — Snowflake Data Cloud integration
 - [GCP Provider](./gcp) — Google Cloud Platform integration
-- [CLI Reference](/cli/) — Full command documentation
+- [CLI Reference](/forge_docs/cli/) — Full command documentation

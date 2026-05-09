@@ -1,11 +1,11 @@
 {
   "name": "forge-cli-docs",
-  "version": "1.0.0",
+  "version": "0.8.0",
   "description": "Fluid Forge Documentation — Declarative Data Products for Modern Data Teams",
-  "homepage": "https://agentics-rising.github.io/forge_docs/",
+  "homepage": "https://agenticstiger.github.io/forge_docs/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Agentics-Rising/forge_docs.git"
+    "url": "https://github.com/Agenticstiger/forge_docs.git"
   },
   "scripts": {
     "docs:dev": "vuepress dev docs",
@@ -28,10 +28,17 @@
   "author": "Agentics Transformation Pty Ltd <hello@fluidhq.io> (https://fluidhq.io)",
   "license": "Apache-2.0",
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.1.0",
+    "@fontsource-variable/jetbrains-mono": "^5.1.1",
     "@vuepress/bundler-vite": "^2.0.0-rc.26",
     "@vuepress/client": "^2.0.0-rc.26",
+    "@vuepress/plugin-copy-code": "2.0.0-rc.128",
+    "@vuepress/plugin-markdown-chart": "2.0.0-rc.128",
+    "@vuepress/plugin-search": "2.0.0-rc.128",
+    "@vuepress/plugin-sitemap": "2.0.0-rc.128",
     "@vuepress/theme-default": "^2.0.0-rc.125",
-    "sass-embedded": "^1.97.2",
+    "monaco-editor": "^0.55.1",
+    "sass-embedded": "^1.99.0",
     "vuepress": "^2.0.0-rc.26"
   }
 }

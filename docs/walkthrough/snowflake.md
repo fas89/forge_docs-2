@@ -1,6 +1,14 @@
 # Walkthrough: Snowflake Team Collaboration
 
-**Time:** 15 minutes | **Difficulty:** Intermediate | **Prerequisites:** Snowflake account, Python 3.9+, git
+**Time:** 15 minutes | **Difficulty:** Intermediate | **Prerequisites:** Snowflake account, Python 3.10+, git
+
+<CliCast
+  src="/forge_docs/demos/snowflake-real.svg"
+  title="validate → plan → apply --mode dry-run → policy-apply --mode check"
+  caption="The flow at full fidelity: live env credentials sourced, validate --strict, plan against the live account, apply --mode dry-run rendering DDL without firing it, and policy-apply --mode check over the compiled IAM bindings. No DDL fires, no RBAC mutates — exactly what you'd run in a PR review before approving the merge."
+  width="920"
+  insight="The PR pre-flight you wish you had — every reviewer sees the deployed-state diff before merge, not after. | DDL rendered, RBAC bindings dry-checked, drift detected — zero side effects on the live account. | Drop this 4-command chain into your PR-merge GitHub Action and incidents shift left of merge."
+/>
 
 ---
 
@@ -15,15 +23,19 @@ This walkthrough shows how three engineers collaborate on one Fluid Forge projec
 
 The scenario is a Snowflake BI/reporting data product called `customer_orders_weekly_revenue`. The team wants a clean analytics mart for finance dashboards without exposing unnecessary PII.
 
-If you want the first successful Snowflake deployment rather than the review workflow, start with the [Snowflake quickstart](/getting-started/snowflake). This walkthrough assumes the team already has Snowflake access and is reviewing a contract in a normal PR process.
+If you want the first successful Snowflake deployment rather than the review workflow, start with the [Snowflake quickstart](/forge_docs/getting-started/snowflake). This walkthrough assumes the team already has Snowflake access and is reviewing a contract in a normal PR process.
 
 For shared environments, assume the team is using explicit environment-specific warehouse, database, schema, and role settings, plus secure authentication for automation. In practice that means key-pair or OAuth in CI, with browser SSO reserved for interactive local work.
 
 ### Roles
 
-- **Data engineer** uses copilot mode to scaffold the first draft from local SQL, sample data, and a short README.
+- **Data engineer** uses `fluid forge` to scaffold the first draft from local SQL, sample data, and a short README.
 - **Platform engineer** reviews Snowflake-specific deployment choices, RBAC, retention, and policy outputs.
 - **Reviewer** signs off on the business shape and the deployment impact using the contract diff plus plan output.
+
+::: warning Syntax note
+This walkthrough now treats `fluid forge` as the public entry point. Older `fluid forge --mode copilot` examples are historical only.
+:::
 
 ---
 
@@ -41,20 +53,20 @@ customer-orders/
 └── README.md
 ```
 
-Those files are enough for copilot mode to infer table names, column types, Snowflake hints, and business vocabulary before generation.
+Those files are enough for `fluid forge` to infer table names, column types, Snowflake hints, and business vocabulary before generation.
 
 ---
 
 ## Step 2: Data Engineer Drafts The Project
 
-The data engineer starts with discovery-enabled copilot mode:
+The data engineer starts with discovery-enabled `fluid forge`:
 
 ```bash
-fluid forge --mode copilot \
+fluid forge \
   --provider snowflake \
   --discovery-path ./data \
   --llm-provider openai \
-  --llm-model gpt-4o-mini
+  --llm-model gpt-4.1-mini
 
 fluid validate contract.fluid.yaml
 fluid plan contract.fluid.yaml --out runtime/plan.json
@@ -83,7 +95,7 @@ feat: add Snowflake weekly revenue data product
 ```md
 This PR adds the first FLUID contract for the Snowflake weekly revenue mart used by finance reporting.
 
-I used `fluid forge --mode copilot` with local discovery against the repo's SQL and sample data, then tightened the generated contract by hand.
+I used `fluid forge` with local discovery against the repo's SQL and sample data, then tightened the generated contract by hand.
 
 Changes in this PR:
 - add `contract.fluid.yaml`
@@ -373,6 +385,6 @@ Copilot mode shortens the first-draft cycle even more. Instead of starting from 
 
 ## See Also
 
-- [Snowflake Provider](/providers/snowflake) - Snowflake deployment reference
-- [Universal Pipeline](/walkthrough/universal-pipeline) - Same CI/CD flow across GCP, AWS, and Snowflake
-- [CLI Reference](/cli/) - Full command reference for `validate`, `plan`, `apply`, and policy commands
+- [Snowflake Provider](/forge_docs/providers/snowflake) - Snowflake deployment reference
+- [Universal Pipeline](/forge_docs/walkthrough/universal-pipeline) - Same CI/CD flow across GCP, AWS, and Snowflake
+- [CLI Reference](/forge_docs/cli/) - Full command reference for `validate`, `plan`, `apply`, and policy commands

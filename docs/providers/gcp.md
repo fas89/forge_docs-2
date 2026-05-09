@@ -1,8 +1,12 @@
 # GCP Provider
 
 **Status:** ✅ Production Ready  
-**Version:** 1.0.0  
+**Docs Baseline:** CLI `0.8.0`<br>
 **Services:** BigQuery, Cloud Storage, IAM, Cloud Run, Pub/Sub
+
+::: warning Compatibility note
+This page preserves some older examples for compatibility context. Current scaffolds emit `fluidVersion: 0.7.2`, and orchestration docs now prefer `fluid generate schedule --scheduler airflow`.
+:::
 
 ---
 
@@ -561,10 +565,10 @@ WHERE job_id = 'YOUR_JOB_ID'
 
 ## Next Steps
 
-- **[Getting Started](/getting-started/)** - First GCP deployment
-- **[GCP Walkthrough](/walkthrough/gcp)** - Hands-on tutorial  
-- **[CLI Reference](/cli/)** - GCP-specific commands
-- **[Governance Guide](/advanced/governance)** - Security deep-dive
+- **[Getting Started](/forge_docs/getting-started/)** - First GCP deployment
+- **[GCP Walkthrough](/forge_docs/walkthrough/gcp)** - Hands-on tutorial  
+- **[CLI Reference](/forge_docs/cli/)** - GCP-specific commands
+- **[Governance Guide](/forge_docs/advanced/governance)** - Security deep-dive
 
 ---
 

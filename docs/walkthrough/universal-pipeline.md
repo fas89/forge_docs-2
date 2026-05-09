@@ -6,6 +6,10 @@ One Jenkinsfile. Every provider. Zero if/then logic.
 **Lines of code:** 228  
 **Provider-specific logic:** None
 
+::: warning Compatibility note
+This walkthrough includes some older `0.7.1` contract-era examples. The primary docs baseline now tracks CLI `0.8.0`, current scaffolded contracts use `fluidVersion: 0.7.2`, and orchestration docs prefer `fluid generate schedule --scheduler airflow`.
+:::
+
 ---
 
 ## The Problem
@@ -421,7 +425,7 @@ All use the same Jenkins Secret File credential type. The pipeline auto-detects 
 
 ## See Also
 
-- [AWS Provider](/providers/aws) — S3, Glue, Athena deployment
-- [Snowflake Provider](/providers/snowflake) — Snowflake Data Cloud deployment
-- [GCP Provider](/providers/gcp) — BigQuery, GCS deployment
-- [CLI Reference](/cli/) — Full command docs
+- [AWS Provider](/forge_docs/providers/aws) — S3, Glue, Athena deployment
+- [Snowflake Provider](/forge_docs/providers/snowflake) — Snowflake Data Cloud deployment
+- [GCP Provider](/forge_docs/providers/gcp) — BigQuery, GCS deployment
+- [CLI Reference](/forge_docs/cli/) — Full command docs

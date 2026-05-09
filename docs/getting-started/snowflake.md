@@ -1,11 +1,19 @@
 # Snowflake Quickstart
 
+<CliCast
+  src="/forge_docs/demos/snowflake-quickstart.svg"
+  title="Snowflake quickstart — env, validate, plan, apply --mode dry-run"
+  caption="The dry version: source the env file, validate --strict, plan against the account, render DDL via apply --mode dry-run. Click play above; full step-by-step below."
+  width="920"
+  insight="Snowflake-ready in 4 commands. Live auth, real DDL, zero side effects. | Use --mode dry-run for pre-flight on every PR; drop it for production. | RBAC grants from accessPolicy.grants compile to native GRANT statements."
+/>
+
 This is the canonical first-time Snowflake path for Fluid Forge.
 
 Use it in two stages:
 
-- **Minimal starter path:** native SQL with the [`examples/snowflake/smoke`](https://github.com/Agentics-Rising/forge-cli/tree/main/examples/snowflake/smoke) contract so you can get to a first successful deployment quickly.
-- **Enterprise recommended path:** a dbt-snowflake workflow like [`examples/snowflake/billing_history`](https://github.com/Agentics-Rising/forge-cli/tree/main/examples/snowflake/billing_history), with explicit environment-specific warehouse, database, schema, and role settings.
+- **Minimal starter path:** native SQL with the [`examples/snowflake/smoke`](https://github.com/Agenticstiger/forge-cli/tree/main/examples/snowflake/smoke) contract so you can get to a first successful deployment quickly.
+- **Enterprise recommended path:** a dbt-snowflake workflow like [`examples/snowflake/billing_history`](https://github.com/Agenticstiger/forge-cli/tree/main/examples/snowflake/billing_history), with explicit environment-specific warehouse, database, schema, and role settings.
 
 ## Recommended Snowflake Defaults
 
@@ -31,7 +39,7 @@ Password auth is still supported as a fallback, but it should not be the default
 Start with the smoke example when you want the smallest path that still proves the full deployment cycle:
 
 ```bash
-git clone https://github.com/Agentics-Rising/forge-cli.git
+git clone https://github.com/Agenticstiger/forge-cli.git
 cd forge-cli/examples/snowflake/smoke
 ```
 
@@ -78,7 +86,7 @@ For production teams, prefer a dbt-snowflake workflow:
 - run `validate`, `plan`, `apply`, and `verify` in CI
 - keep governance and access policy checks in the same contract review flow
 
-The repo example for that pattern is [`examples/snowflake/billing_history`](https://github.com/Agentics-Rising/forge-cli/tree/main/examples/snowflake/billing_history).
+The repo example for that pattern is [`examples/snowflake/billing_history`](https://github.com/Agenticstiger/forge-cli/tree/main/examples/snowflake/billing_history).
 
 Recommended review/deploy sequence:
 
@@ -104,6 +112,6 @@ Use the commands this way:
 
 ## Where To Go Next
 
-- Provider reference: [Snowflake Provider](/providers/snowflake)
-- Team review flow: [Snowflake Team Collaboration](/walkthrough/snowflake)
-- Local-first onboarding: [Getting Started](/getting-started/)
+- Provider reference: [Snowflake Provider](/forge_docs/providers/snowflake)
+- Team review flow: [Snowflake Team Collaboration](/forge_docs/walkthrough/snowflake)
+- Local-first onboarding: [Getting Started](/forge_docs/getting-started/)

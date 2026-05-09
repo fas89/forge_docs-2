@@ -1,14 +1,25 @@
 import { defineUserConfig } from 'vuepress'
 import { defaultTheme } from '@vuepress/theme-default'
 import { viteBundler } from '@vuepress/bundler-vite'
+import { copyCodePlugin } from '@vuepress/plugin-copy-code'
+import { searchPlugin } from '@vuepress/plugin-search'
+import { sitemapPlugin } from '@vuepress/plugin-sitemap'
+import { markdownChartPlugin } from '@vuepress/plugin-markdown-chart'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export default defineUserConfig({
   lang: 'en-US',
   title: 'Fluid Forge',
-  description: 'Declarative Data Products — Write YAML, Deploy Anywhere. One contract, every cloud.',
-  
+  description: 'Declarative data products for local and multi-cloud delivery with a contract-first CLI.',
+
   base: '/forge_docs/',
-  
+
+  // Loads client.ts so <CliCast> is registered globally for markdown pages.
+  clientConfigFile: resolve(__dirname, './client.ts'),
+
   bundler: viteBundler({
     viteOptions: {
       build: {
@@ -20,34 +31,48 @@ export default defineUserConfig({
       }
     }
   }),
-  
+
   shouldPrefetch: false,
   shouldPreload: false,
 
   head: [
     ['link', { rel: 'icon', href: '/forge_docs/logo.png' }],
-    ['meta', { name: 'theme-color', content: '#1a73e8' }],
+    ['meta', { name: 'theme-color', content: '#2563eb' }], // brand blue (Phase 2A foundation)
     ['meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }],
     ['meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black' }],
+
+    // Open Graph — full social card (Phase 2A polish)
     ['meta', { property: 'og:title', content: 'Fluid Forge — Declarative Data Products' }],
-    ['meta', { property: 'og:description', content: 'Write YAML, Deploy Anywhere. One contract, every cloud. What Terraform did for infrastructure, Fluid Forge does for data products.' }],
+    ['meta', { property: 'og:description', content: 'Write YAML, deploy anywhere. One contract, every cloud. What Terraform did for infrastructure, Fluid Forge does for data products.' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:url', content: 'https://agentics-rising.github.io/forge_docs/' }],
+    ['meta', { property: 'og:url', content: 'https://agenticstiger.github.io/forge_docs/' }],
+    ['meta', { property: 'og:image', content: 'https://agenticstiger.github.io/forge_docs/og-card.png' }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:site_name', content: 'Fluid Forge' }],
+
+    // Twitter / X
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Fluid Forge — Declarative Data Products' }],
-    ['meta', { name: 'twitter:description', content: 'Write YAML, Deploy Anywhere. One contract, every cloud.' }],
-    ['meta', { name: 'keywords', content: 'data products, declarative, data engineering, GCP, BigQuery, AWS, Athena, Snowflake, DuckDB, infrastructure as code, DataOps' }],
+    ['meta', { name: 'twitter:description', content: 'Write YAML, deploy anywhere. One contract, every cloud.' }],
+    ['meta', { name: 'twitter:image', content: 'https://agenticstiger.github.io/forge_docs/og-card.png' }],
+
+    ['meta', { name: 'keywords', content: 'fluid forge, data products, declarative data engineering, duckdb, bigquery, snowflake, aws, cli' }],
   ],
 
   theme: defaultTheme({
     logo: '/logo.png',
-    
+
     navbar: [
       { text: 'Home', link: '/' },
       { text: 'Get Started', link: '/getting-started/' },
-      { text: 'Walkthroughs', 
+      { text: 'See it run', link: '/see-it-run' },
+      {
+        text: 'Walkthroughs',
         children: [
           { text: 'Local (DuckDB)', link: '/walkthrough/local' },
+          { text: 'Source-Aligned (Postgres → DuckDB)', link: '/walkthrough/source-aligned-postgres-duckdb' },
+          { text: 'AI Forge + Data Models', link: '/walkthrough/ai-forge-data-model' },
           { text: 'GCP (BigQuery)', link: '/walkthrough/gcp' },
           { text: 'Snowflake Team Collaboration', link: '/walkthrough/snowflake' },
           { text: 'Declarative Airflow', link: '/walkthrough/airflow-declarative' },
@@ -57,7 +82,9 @@ export default defineUserConfig({
         ]
       },
       { text: 'CLI Reference', link: '/cli/' },
-      { text: 'Providers', 
+      { text: 'Demos', link: '/demos/' },
+      {
+        text: 'Providers',
         children: [
           { text: 'Overview', link: '/providers/' },
           { text: 'Architecture', link: '/providers/architecture' },
@@ -71,7 +98,7 @@ export default defineUserConfig({
       },
       {
         text: 'GitHub',
-        link: 'https://github.com/agentics-rising/fluid-forge-cli'
+        link: 'https://github.com/Agenticstiger/forge-cli'
       }
     ],
 
@@ -83,13 +110,23 @@ export default defineUserConfig({
             '/README.md',
             '/getting-started/',
             '/getting-started/snowflake.md',
+            '/see-it-run.md',
+            '/forge-data-model.md',
             '/vision.md'
+          ]
+        },
+        {
+          text: 'Data Products',
+          children: [
+            '/data-products/product-type.md'
           ]
         },
         {
           text: 'Walkthroughs',
           children: [
             '/walkthrough/local.md',
+            '/walkthrough/source-aligned-postgres-duckdb.md',
+            '/walkthrough/ai-forge-data-model.md',
             '/walkthrough/gcp.md',
             '/walkthrough/snowflake.md',
             '/walkthrough/airflow-declarative.md',
@@ -102,12 +139,69 @@ export default defineUserConfig({
           text: 'CLI Reference',
           children: [
             '/cli/README.md',
+            // Core workflow
             '/cli/init.md',
+            '/cli/demo.md',
+            '/cli/forge.md',
+            '/cli/skills.md',
+            '/cli/status.md',
             '/cli/validate.md',
             '/cli/plan.md',
             '/cli/apply.md',
+            // Generate & visualize
+            '/cli/generate.md',
+            '/cli/generate-airflow.md',
+            '/cli/generate-pipeline.md',
+            '/cli/viz-graph.md',
+            // Standards & interop
+            '/cli/odps.md',
+            '/cli/odps-bitol.md',
+            '/cli/odcs.md',
+            '/cli/export.md',
+            '/cli/export-opds.md',
+            // Integrations
+            '/cli/publish.md',
+            '/cli/datamesh-manager.md',
+            '/cli/market.md',
+            '/cli/import.md',
+            // Quality & governance
+            '/cli/policy-check.md',
+            '/cli/policy-compile.md',
+            '/cli/policy-apply.md',
+            '/cli/contract-tests.md',
+            '/cli/contract-validation.md',
+            '/cli/diff.md',
+            '/cli/test.md',
             '/cli/verify.md',
-            '/cli/generate-airflow.md'
+            // Project & workspace
+            '/cli/product-new.md',
+            '/cli/product-add.md',
+            '/cli/workspace.md',
+            '/cli/ide.md',
+            '/cli/ai.md',
+            '/cli/memory.md',
+            '/cli/mcp.md',
+            // CI & scaffolding
+            '/cli/scaffold-ci.md',
+            '/cli/scaffold-composer.md',
+            '/cli/docs.md',
+            // Utilities
+            '/cli/config.md',
+            '/cli/split.md',
+            '/cli/bundle.md',
+            '/cli/auth.md',
+            '/cli/doctor.md',
+            '/cli/providers.md',
+            '/cli/provider-init.md',
+            '/cli/roadmap.md',
+            '/cli/version.md',
+            // Source-aligned acquisition (next release)
+            '/cli/runs.md',
+            '/cli/retention.md',
+            '/cli/secrets.md',
+            '/cli/stats.md',
+            '/cli/contract.md',
+            '/cli/ship.md'
           ]
         },
         {
@@ -132,21 +226,39 @@ export default defineUserConfig({
             '/advanced/custom-llm-agents.md',
             '/advanced/chatgpt-forge-contract-gpt/',
             '/advanced/forge-copilot-discovery.md',
-            '/advanced/forge-copilot-memory.md'
+            '/advanced/forge-copilot-memory.md',
+            '/advanced/llm-providers.md',
+            '/advanced/capability-warnings.md',
+            '/advanced/litellm-backend.md',
+            '/advanced/mcp.md',
+            '/advanced/credential-resolver.md',
+            '/advanced/cost-tracking.md',
+            '/advanced/agentic-primitives.md',
+            '/advanced/typed-errors.md',
+            '/advanced/typed-cli-errors.md',
+            '/advanced/forge-tools.md',
+            '/advanced/source-aligned-acquisition.md',
+            '/advanced/api-stability.md',
+            '/advanced/guided-forge-ux.md',
+            '/advanced/v1.5-architecture.md',
+            '/advanced/v1.5-release-notes.md'
           ]
         },
         {
           text: 'Project',
           children: [
             '/contributing.md',
+            '/RELEASE_NOTES_0.8.0.md',
+            '/RELEASE_NOTES_0.7.11.md',
+            '/RELEASE_NOTES_0.7.9.md',
             '/RELEASE_NOTES_0.7.1.md'
           ]
         }
       ]
     },
 
-    repo: 'agentics-rising/fluid-forge-cli',
-    docsRepo: 'agentics-rising/forge_docs',
+    repo: 'Agenticstiger/forge-cli',
+    docsRepo: 'Agenticstiger/forge_docs',
     docsDir: 'docs',
     docsBranch: 'main',
     editLink: true,
@@ -155,4 +267,26 @@ export default defineUserConfig({
     contributors: true
   }),
 
+  // Phase 2A foundation plugins.
+  // - copy-code: one-click copy on every fenced code block
+  // - search: client-side fuzzy search (Cmd+K / "/" hotkey). DocSearch
+  //   was the original target; client-side keeps us free of external
+  //   indexing dependencies and works offline in dev.
+  // - sitemap: writes /sitemap.xml at build time using the canonical URL
+  // - markdown-chart: renders ```mermaid blocks at build time so they
+  //   show on the live site (without this plugin Mermaid only renders
+  //   on github.com READMEs).
+  plugins: [
+    copyCodePlugin({}),
+    searchPlugin({
+      maxSuggestions: 12,
+      hotKeys: ['s', '/'],
+    }),
+    sitemapPlugin({
+      hostname: 'https://agenticstiger.github.io/forge_docs/',
+    }),
+    markdownChartPlugin({
+      mermaid: true,
+    }),
+  ],
 })

@@ -1,5 +1,9 @@
 # Fluid Forge v0.7.1 - Multi-Provider Export Release
 
+::: warning Archived release notes
+This page is preserved for historical context. The primary docs baseline now tracks CLI `0.8.0`, and current scaffolded contract examples use `fluidVersion: 0.7.2`.
+:::
+
 **Release Date:** January 30, 2026  
 **Status:** ✅ Production Ready
 
@@ -90,7 +94,7 @@ All exports include automatic validation:
 ### Install Latest Version
 
 ```bash
-pip install --upgrade fluid-forge
+pip install --upgrade data-product-forge
 ```
 
 ### Generate Airflow DAGs
@@ -200,15 +204,15 @@ Key test categories:
 
 ### New Documentation
 
-- **[Export Orchestration Guide](/walkthrough/export-orchestration.html)** - Comprehensive tutorial with examples
+- **[Export Orchestration Guide](/forge_docs/walkthrough/export-orchestration.html)** - Comprehensive tutorial with examples
 
 ### Updated Documentation
 
 - **[README.md](/README.md)** - Updated feature list
-- **[CLI Reference](/cli/)** - Added `fluid export` command
-- **[Provider Roadmap](/providers/roadmap.html)** - Updated AWS and Snowflake status
-- **[GCP Provider](/providers/gcp.html)** - Added export capabilities
-- **[Getting Started](/getting-started/)** - Added export examples
+- **[CLI Reference](/forge_docs/cli/)** - Added `fluid export` command
+- **[Provider Roadmap](/forge_docs/providers/roadmap.html)** - Updated AWS and Snowflake status
+- **[GCP Provider](/forge_docs/providers/gcp.html)** - Added export capabilities
+- **[Getting Started](/forge_docs/getting-started/)** - Added export examples
 
 ---
 
@@ -253,7 +257,7 @@ No migration needed! If you're already using Fluid Forge v0.7.0:
 
 ```bash
 # Upgrade
-pip install --upgrade fluid-forge
+pip install --upgrade data-product-forge
 
 # Existing contracts work as-is
 fluid validate contract.yaml  # Still works
@@ -351,19 +355,19 @@ This release was made possible by:
 
 ## 📞 Support
 
-- **Documentation:** [https://fluidforge.dev/docs](https://fluidforge.dev/docs)
-- **GitHub Issues:** [https://github.com/Agentics-Rising/forge-cli/issues](https://github.com/Agentics-Rising/forge-cli/issues)
-- **Email:** support@fluidforge.dev
-- **Community Chat:** [Join our Discord](https://discord.gg/fluidforge)
+- **Documentation:** [https://agenticstiger.github.io/forge_docs/](https://agenticstiger.github.io/forge_docs/)
+- **GitHub Issues:** [https://github.com/Agenticstiger/forge-cli/issues](https://github.com/Agenticstiger/forge-cli/issues)
+- **Email:** https://github.com/Agenticstiger/forge-cli/issues
+- **Community Chat:** [Join our Discord](https://github.com/Agenticstiger/forge-cli/discussions)
 
 ---
 
 ## 🔗 Links
 
-- [Export Orchestration Guide](/walkthrough/export-orchestration.html)
-- [CLI Reference](/cli/)
-- [Provider Roadmap](/providers/roadmap.html)
-- [GitHub Repository](https://github.com/Agentics-Rising/forge-cli)
+- [Export Orchestration Guide](/forge_docs/walkthrough/export-orchestration.html)
+- [CLI Reference](/forge_docs/cli/)
+- [Provider Roadmap](/forge_docs/providers/roadmap.html)
+- [GitHub Repository](https://github.com/Agenticstiger/forge-cli)
 
 ---
 

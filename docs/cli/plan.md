@@ -1,481 +1,146 @@
-# plan Command
+# `fluid plan`
 
-Generate an execution plan showing what infrastructure changes will be made, without actually deploying.
+Stage 6 of the 11-stage pipeline. Generate an execution plan without applying changes, and emit the cryptographic digests (`bundleDigest` / `planDigest`) that stage 7 apply verifies before executing any DDL.
 
 ## Syntax
 
 ```bash
-fluid plan <contract-file> [options]
+fluid plan CONTRACT
 ```
 
-## Options
+## Key options
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--provider <name>` | Target provider (required) | Auto-detect from contract |
-| `--project <id>` | Cloud project/account ID | From contract metadata |
-| `--region <name>` | Cloud region | From contract metadata |
-| `--env <environment>` | Environment name (dev/staging/prod) | `dev` |
-| `--output <file>` | Save plan to file | Console output |
-| `--json` | Output plan in JSON format | `false` |
+| Option | Description |
+| --- | --- |
+| `--env` | Apply an environment overlay |
+| `--out`, `--output` | Write the plan JSON, default `runtime/plan.json` |
+| `--verbose`, `-v` | Show detailed action information |
+| `--validate-actions` | Validate generated provider actions |
+| `--estimate-cost` | Ask the provider to estimate cost |
+| `--check-sovereignty` | Ask the provider to validate sovereignty constraints |
+| `--provider` | Override the provider from the contract |
+| `--html` | Generate an HTML visualization with a mermaid-rendered action DAG (colour-coded by mode: blue=amend, red=replace, grey=skipped). |
+| `--graph` | Emit a Graphviz DOT / Mermaid graph of the action dependency tree (alternative to `--html`). |
+| `--graph-format` | `dot` (default when `--graph` is set) or `mermaid`. |
 
-## What It Shows
+## Plan binding
 
-The plan command analyzes your contract and shows:
+`0.8.0` plans embed two cryptographic digests:
 
-- 🔍 **Resources to create** - New tables, datasets, warehouses
-- 🔄 **Resources to modify** - Schema changes, configuration updates
-- 🗑️ **Resources to delete** - Removed or replaced resources
-- ⚠️ **Breaking changes** - Operations that may cause data loss
-- 📊 **Cost estimates** - Projected monthly costs
+- `bundleDigest` — SHA-256 of the tgz bundle the plan was derived from (matches `MANIFEST.json`'s merkle root). Set to `null` when planning from a raw YAML contract.
+- `planDigest` — SHA-256 of the plan's action list itself (internal consistency check).
+
+`fluid apply` re-verifies both before executing any DDL. Helpers live in `fluid_build/forge/core/plan_digest.py`:
+
+- `compute_plan_digest(plan)` — canonical JSON → SHA-256
+- `inject_digests(plan, bundle_digest)` — adds both fields
+- `verify_plan_binding(plan_path, bundle_path)` — re-computes and compares; raises `PlanBindingError` on mismatch
+- `PlanBindingError.kind` is a stable string (`"bundle-mismatch"` or `"plan-tamper"`) — CI log parsers can key off it.
+
+The `--no-verify-digest` flag on `apply` is the DR escape hatch for bypassing this check; see [`fluid apply`](./apply.md#safety-gates).
 
 ## Examples
 
-### Basic Plan
+### Basic plan
 
 ```bash
-fluid plan contract.yaml --provider gcp
+fluid plan contract.fluid.yaml
+fluid plan contract.fluid.yaml --verbose
+fluid plan contract.fluid.yaml --env prod --out runtime/prod-plan.json
 ```
 
-**Output:**
-```
-Execution Plan for 'customer-analytics'
-Provider: GCP (project: my-project-123, region: us-central1)
-
-Resources to CREATE:
-  + dataset.analytics
-  + table.analytics.customers (5 columns, 10 GB estimated)
-  + table.analytics.orders (8 columns, 50 GB estimated)
-  + view.analytics.customer_summary
-
-Resources to MODIFY:
-  ~ table.analytics.products
-      - Add column: category (STRING)
-      - Add column: price (FLOAT64)
-
-Resources to DELETE:
-  - view.analytics.old_customer_view (deprecated)
-
-Estimated Monthly Cost: $75-$150
-
-⚠️  Warning: Deleting view 'old_customer_view' may break downstream queries
-
-To apply these changes, run:
-  fluid apply contract.yaml --provider gcp
-```
-
-### Detailed JSON Output
+### With HTML visualization (mermaid DAG)
 
 ```bash
-fluid plan contract.yaml --provider gcp --json --output plan.json
+fluid plan contract.fluid.yaml --html
+# writes runtime/plan.json + runtime/plan.html
 ```
 
-**plan.json:**
-```json
-{
-  "contract_id": "customer-analytics",
-  "provider": "gcp",
-  "project": "my-project-123",
-  "region": "us-central1",
-  "timestamp": "2026-01-30T10:30:00Z",
-  "resources": {
-    "create": [
-      {
-        "type": "dataset",
-        "name": "analytics",
-        "properties": {
-          "location": "us-central1",
-          "description": "Customer analytics data"
-        },
-        "estimated_cost": 0
-      },
-      {
-        "type": "table",
-        "name": "analytics.customers",
-        "properties": {
-          "schema": [
-            {"name": "customer_id", "type": "STRING"},
-            {"name": "email", "type": "STRING"},
-            {"name": "created_at", "type": "TIMESTAMP"}
-          ],
-          "partitioning": {"field": "created_at", "type": "DAY"}
-        },
-        "estimated_size_gb": 10,
-        "estimated_monthly_cost": 20
-      }
-    ],
-    "modify": [
-      {
-        "type": "table",
-        "name": "analytics.products",
-        "changes": [
-          {
-            "action": "add_column",
-            "column": {"name": "category", "type": "STRING"}
-          },
-          {
-            "action": "add_column",
-            "column": {"name": "price", "type": "FLOAT64"}
-          }
-        ],
-        "breaking": false
-      }
-    ],
-    "delete": [
-      {
-        "type": "view",
-        "name": "analytics.old_customer_view",
-        "breaking": true,
-        "warnings": ["May break downstream queries"]
-      }
-    ]
-  },
-  "summary": {
-    "total_creates": 4,
-    "total_modifies": 1,
-    "total_deletes": 1,
-    "breaking_changes": 1,
-    "estimated_monthly_cost": {
-      "min": 75,
-      "max": 150,
-      "currency": "USD"
-    }
-  }
-}
-```
+The HTML report contains:
 
-### Snowflake Plan
+- A mermaid `graph TD` of the action DAG with per-mode colour coding
+- A legend for the colour classes
+- A collapsible raw-JSON drill-down for each action
+
+Opening `plan.html` in a browser loads mermaid from `cdn.jsdelivr.net` (required online on first view). `securityLevel: 'strict'` is set in the mermaid init call; action ID / op strings flow through `html.escape(quote=True)` before rendering, so malicious contract values cannot smuggle `<script>` into a label.
+
+### With DOT / Mermaid graph export
 
 ```bash
-fluid plan snowflake-dwh.yaml --provider snowflake --env production
+fluid plan contract.fluid.yaml --out runtime/plan.json --graph runtime/plan.dot
+fluid plan contract.fluid.yaml --out runtime/plan.json --graph runtime/plan.mmd --graph-format mermaid
 ```
 
-**Output:**
-```
-Execution Plan for 'enterprise-dwh'
-Provider: Snowflake (account: xy12345.us-east-1)
-Environment: production
-
-Resources to CREATE:
-  + database.EDW
-  + schema.EDW.DIM
-  + schema.EDW.FACT
-  + schema.EDW.STAGING
-  + warehouse.ENTERPRISE_WH (X-LARGE, auto-suspend: 300s)
-  + table.EDW.DIM.CUSTOMERS (8 columns, clustered by CUSTOMER_KEY)
-  + table.EDW.FACT.ORDERS (5 columns, clustered by ORDER_DATE)
-  + materialized_view.EDW.MARTS.CUSTOMER_METRICS
-
-Warehouse Configuration:
-  Size: X-LARGE
-  Credits/Hour: 16
-  Auto-Suspend: 300 seconds
-  Auto-Resume: true
-  Multi-Cluster: 1-4 clusters
-
-Estimated Monthly Cost:
-  Compute: $256/month (assuming 8 hours/day)
-  Storage: $50/month (200 GB)
-  Total: $306/month
-
-No breaking changes detected ✅
-
-To apply these changes, run:
-  fluid apply snowflake-dwh.yaml --provider snowflake --env production
-```
-
-### AWS Plan with Breaking Changes
+### Hand-off to apply
 
 ```bash
-fluid plan aws-etl.yaml --provider aws
+fluid plan contract.fluid.yaml --out runtime/plan.json
+fluid apply runtime/plan.json --mode amend --yes
+# apply re-verifies bundleDigest + planDigest before any DDL
 ```
 
-**Output:**
-```
-Execution Plan for 'aws-data-pipeline'
-Provider: AWS (account: 123456789012, region: us-east-1)
+## Notes
 
-Resources to CREATE:
-  + s3_bucket.raw-data-bucket
-  + redshift_cluster.analytics-cluster (dc2.large, 2 nodes)
-  + redshift_database.analytics
-  + redshift_schema.public
+- `plan` is the safest place to preview a provider override or environment overlay before you run `apply`.
+- The generated plan can be passed to [`fluid apply`](./apply.md) — the digests pin the apply to exactly this plan.
+- When planning from a tgz bundle directly, `bundleDigest` is populated from `MANIFEST.json`. When planning from a raw YAML contract, `bundleDigest` is `null` and only `planDigest` is verified.
 
-Resources to MODIFY:
-  ~ redshift_table.public.customers
-      - Change column type: customer_id (VARCHAR(20) → VARCHAR(50))
-      ⚠️  BREAKING: Data may be truncated or lost
-      
-  ~ redshift_table.public.orders
-      - Drop column: legacy_order_id
-      ⚠️  BREAKING: Column will be permanently deleted
+## Visualizing the plan — `fluid viz-graph`
 
-Resources to DELETE:
-  - lambda_function.old-data-processor
-  - s3_bucket.deprecated-archive
-      ⚠️  BREAKING: All objects in bucket will be deleted
-
-⚠️  WARNING: 3 breaking changes detected!
-
-Breaking Changes Summary:
-  1. Column type change in 'customers' table may cause data loss
-  2. Dropping column 'legacy_order_id' from 'orders' table
-  3. Deleting S3 bucket 'deprecated-archive' and all contents
-
-Estimated Monthly Cost:
-  Redshift: $360/month (dc2.large, 2 nodes, 24/7)
-  S3: $23/month (1 TB)
-  Lambda: $5/month
-  Total: $388/month
-
-To proceed despite breaking changes:
-  fluid apply aws-etl.yaml --provider aws --force
-```
-
-## Plan Details
-
-### Resource Actions
-
-| Symbol | Action | Description |
-|--------|--------|-------------|
-| **+** | CREATE | New resource will be created |
-| **~** | MODIFY | Existing resource will be updated |
-| **-** | DELETE | Resource will be removed |
-| **⚠️** | WARNING | Breaking change or important notice |
-
-### Breaking Changes
-
-Operations that may cause data loss or service interruption:
-
-- 🔴 **Dropping columns** - Data in column will be lost
-- 🔴 **Changing data types** - May truncate or lose data
-- 🔴 **Deleting tables/buckets** - All data will be deleted
-- 🔴 **Removing partitioning** - Table must be recreated
-- 🟡 **Schema changes** - May break dependent queries/views
-
-### Cost Estimates
-
-Cost projections include:
-
-- **Storage costs** - Based on estimated data size
-- **Compute costs** - Based on warehouse/cluster configuration
-- **Network costs** - Data transfer estimates
-- **Additional services** - Monitoring, logging, etc.
-
-::: tip
-Cost estimates are approximate and based on on-demand pricing. Actual costs may vary based on usage patterns, discounts, and reserved capacity.
-:::
-
-## Common Use Cases
-
-### 1. Pre-Deployment Validation
+`fluid plan --html` emits a quick HTML summary alongside `runtime/plan.json`. For richer visualization — themed lineage and build-DAG diagrams — use `fluid viz-graph`:
 
 ```bash
-# Check what will change before deploying
-fluid plan contract.yaml --provider gcp
+fluid viz-graph CONTRACT [options]
 ```
 
-### 2. CI/CD Integration
+### Key options
+
+**Input / output**
+
+| Option | Description |
+| --- | --- |
+| `CONTRACT` | Path to `contract.fluid.yaml` (positional, required) |
+| `--env ENV` | Apply an environment overlay |
+| `--plan PATH` | Overlay a saved `runtime/plan.json` so build actions are shown on the graph |
+| `--out PATH`, `--output PATH` | Output file path (default: `runtime/graph/contract.svg`) |
+
+**Format & appearance**
+
+| Option | Description |
+| --- | --- |
+| `--format {dot,svg,png,html}` | Output format (default: `svg`) |
+| `--theme NAME` | Color theme (default: `dark`) |
+| `--custom-theme PATH` | Path to a custom theme JSON/YAML file |
+| `--rankdir {LR,TB,RL,BT}` | Graph layout direction (default: `LR`) |
+| `--title TEXT` | Custom title for the graph |
+
+**Content**
+
+| Option | Description |
+| --- | --- |
+| `--show-legend` | Add a legend explaining node types |
+| `--collapse-consumes` / `--collapse-exposes` | Collapse consumed sources or exposed artifacts into one node each |
+| `--show-descriptions` | Include descriptions in node labels |
+| `--hide-metadata` | Hide domain / layer metadata tags |
+| `--max-label-length N` | Max label length before truncation (default: `50`) |
+
+**Behavior**
+
+| Option | Description |
+| --- | --- |
+| `--open` | Open the output file in the default viewer when done |
+| `--force` | Overwrite an existing output file without prompting |
+| `--quiet` | Suppress non-error output |
+| `--graphviz-args ...` | Extra args passed through to Graphviz `dot` |
+| `--debug` | Enable debug output and keep intermediate files |
+
+### Examples
 
 ```bash
-# Generate plan in CI pipeline
-fluid plan contract.yaml --provider gcp --json --output plan.json
-
-# Review plan before deployment
-cat plan.json | jq '.summary'
+fluid viz-graph contract.fluid.yaml
+fluid viz-graph contract.fluid.yaml --format html --theme dark --open
+fluid viz-graph contract.fluid.yaml --plan runtime/plan.json --show-legend
+fluid viz-graph contract.fluid.yaml --out docs/graph.svg --title "Customer Churn Pipeline"
 ```
 
-### 3. Compare Environments
-
-```bash
-# Plan for dev
-fluid plan contract.yaml --env dev --output dev-plan.json
-
-# Plan for prod
-fluid plan contract.yaml --env prod --output prod-plan.json
-
-# Compare
-diff dev-plan.json prod-plan.json
-```
-
-### 4. Cost Analysis
-
-```bash
-# Review costs for different configurations
-fluid plan small-cluster.yaml --provider snowflake
-fluid plan large-cluster.yaml --provider snowflake
-```
-
-## Integration Examples
-
-### GitHub Actions
-
-```yaml
-name: Plan Infrastructure Changes
-on: pull_request
-
-jobs:
-  plan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Install Fluid Forge
-        run: pip install fluid-forge
-      
-      - name: Generate Plan
-        run: |
-          fluid plan contract.yaml \
-            --provider gcp \
-            --json \
-            --output plan.json
-      
-      - name: Comment PR with Plan
-        uses: actions/github-script@v6
-        with:
-          script: |
-            const plan = require('./plan.json');
-            const comment = `## Infrastructure Plan
-            
-            **Creates:** ${plan.summary.total_creates}
-            **Modifies:** ${plan.summary.total_modifies}
-            **Deletes:** ${plan.summary.total_deletes}
-            **Breaking Changes:** ${plan.summary.breaking_changes}
-            
-            **Estimated Cost:** $${plan.summary.estimated_monthly_cost.min}-$${plan.summary.estimated_monthly_cost.max}/month
-            `;
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: comment
-            });
-```
-
-### Jenkins Pipeline
-
-```groovy
-pipeline {
-  agent any
-  stages {
-    stage('Plan') {
-      steps {
-        sh 'fluid plan contract.yaml --provider gcp --json --output plan.json'
-        
-        script {
-          def plan = readJSON file: 'plan.json'
-          if (plan.summary.breaking_changes > 0) {
-            input message: "${plan.summary.breaking_changes} breaking changes detected. Continue?",
-                  ok: 'Deploy anyway'
-          }
-        }
-      }
-    }
-    
-    stage('Deploy') {
-      steps {
-        sh 'fluid apply contract.yaml --provider gcp'
-      }
-    }
-  }
-}
-```
-
-### Terraform-style Workflow
-
-```bash
-# 1. Validate contract
-fluid validate contract.yaml
-
-# 2. Generate plan
-fluid plan contract.yaml --provider gcp --output plan.json
-
-# 3. Review plan
-cat plan.json | jq '.summary'
-
-# 4. Apply plan
-fluid apply contract.yaml --provider gcp
-
-# 5. Verify deployment
-fluid verify contract.yaml
-```
-
-## Troubleshooting
-
-### Issue: Plan shows unexpected changes
-
-**Cause:** Contract doesn't match current infrastructure state
-
-**Solution:**
-```bash
-# Check current state
-fluid verify contract.yaml --provider gcp
-
-# Review differences
-fluid diff contract.yaml --provider gcp
-```
-
-### Issue: Cost estimates missing
-
-**Cause:** Insufficient metadata in contract
-
-**Solution:**
-Add size estimates to contract:
-```yaml
-exposes:
-  - id: large_table
-    location:
-      type: bigquery
-      properties:
-        dataset: analytics
-        table: events
-    metadata:
-      estimated_size_gb: 1000
-      estimated_rows: 10000000
-```
-
-### Issue: Breaking changes not detected
-
-**Cause:** Schema validation may not catch all breaking changes
-
-**Solution:**
-Always review plans carefully and test in non-production environments first.
-
-## Best Practices
-
-### 1. Always Plan Before Deploy
-
-```bash
-# Good: Review changes first
-fluid plan contract.yaml --provider gcp
-fluid apply contract.yaml --provider gcp
-
-# Risky: Deploy without reviewing
-fluid apply contract.yaml --provider gcp
-```
-
-### 2. Save Plans for Audit Trail
-
-```bash
-# Save plans with timestamps
-fluid plan contract.yaml \
-  --provider gcp \
-  --output "plans/plan-$(date +%Y%m%d-%H%M%S).json"
-```
-
-### 3. Review Breaking Changes Carefully
-
-```bash
-# Filter for breaking changes
-fluid plan contract.yaml --json | jq '.resources.modify[] | select(.breaking == true)'
-```
-
-### 4. Use Plans in PR Reviews
-
-Include plan output in pull requests so reviewers can see infrastructure impact.
-
-## See Also
-
-- [validate command](./validate.md) - Validate contracts before planning
-- [apply command](./apply.md) - Execute planned changes
-- [verify command](./verify.md) - Verify deployment matches contract
+Requires Graphviz (`dot`) on `PATH` for `svg`, `png`, and the enhanced `html` output (`brew install graphviz` on macOS; `apt install graphviz` on Debian/Ubuntu). If the enhanced renderer is unavailable, a lightweight `fluid graph` fallback emits plain DOT. A compatibility entry point `fluid viz-plan` still exists for rendering a saved plan as HTML, but new work should prefer `fluid viz-graph --plan runtime/plan.json`.

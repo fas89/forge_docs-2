@@ -1,0 +1,38 @@
+# Drift exceptions for scripts/check_cli_docs.py.
+# Update this file when intentionally adding/removing aliases or hiding
+# commands from end users.
+
+# Commands the CLI registers but that intentionally have no doc page.
+# Add a one-line comment with the reason — future maintainers will thank you.
+undocumented_ok:
+  - context          # hidden backward-compat alias for `config`
+  - dmm              # short alias for `datamesh-manager`
+  - marketplace      # deprecated alias for `market`
+  - preview          # hidden (argparse.SUPPRESS) — deprecated, use `plan --html`
+  - viz-plan         # hidden (argparse.SUPPRESS) — deprecated, use `plan --html`
+
+# Doc pages with no matching CLI subcommand (e.g. conceptual / index pages).
+# Names are filename stems without the .md extension.
+docs_only_ok:
+  - README           # CLI Reference index page
+  - skills           # registered via _try_register but with swapped args in
+                     # bootstrap.py:448 (module="skills", profile="skills_cmd"),
+                     # which silently skips registration; doc page is intentional
+                     # so the command shows up in the docs once the CLI bug is fixed
+  - generate-artifacts  # subcommand of `generate`, not a top-level command;
+                     # dedicated page because it's the stage-3 surface of the
+                     # 11-stage pipeline and operators look up the full name.
+  - mcp             # staged forge-cli branch command documented ahead of the
+                    # stable docs pin; remove once promoted to the pinned CLI.
+  - memory          # staged forge-cli branch command documented ahead of the
+                    # stable docs pin; remove once promoted to the pinned CLI.
+  - roadmap         # staged forge-cli branch command documented ahead of the
+                    # stable docs pin; remove once promoted to the pinned CLI.
+  # source-aligned-acquisition branch — staged ahead of the pinned 0.8.0 CLI.
+  # Remove these entries once the branch lands and ships on PyPI.
+  - runs            # day-2 ops: status / logs / diff
+  - retention       # day-2 ops: sweep
+  - secrets         # day-2 ops: login / verify / rotate
+  - stats           # cost aggregator across .fluid/agents/*/cost.json
+  - contract        # apply-suggestion / migrate-product-type
+  - ship            # validate -> bundle -> plan -> apply happy-path macro
